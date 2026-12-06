@@ -1,0 +1,51 @@
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: lpi_postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${DB_NAME:-lpi_db}
+      POSTGRES_USER: ${DB_USER:-lpi_user}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-lpi_dev_pass}
+      TZ: America/Sao_Paulo
+    ports:
+      - "${DB_PORT_EXTERNAL:-5432}:5432"
+    volumes:
+      # Volume nomeado garante persistência dos dados ao recriar os contêineres
+      - lpi_pgdata:/var/lib/postgresql/data
+      # Scripts executados automaticamente na primeira inicialização de um banco vazio
+      - ./sql/01_schema.sql:/docker-entrypoint-initdb.d/01_schema.sql:ro
+      - ./sql/02_seed.sql:/docker-entrypoint-initdb.d/02_seed.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-lpi_user} -d ${DB_NAME:-lpi_db}"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 5s
+
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: lpi_app
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DB_HOST: db
+      DB_PORT: 5432
+      DB_NAME: ${DB_NAME:-lpi_db}
+      DB_USER: ${DB_USER:-lpi_user}
+      DB_PASSWORD: ${DB_PASSWORD:-lpi_dev_pass}
+      APP_HOST: 0.0.0.0
+      APP_PORT: 8000
+      WAIT_FOR_DB: "true"
+      DB_CONNECT_RETRIES: "20"
+      DB_CONNECT_DELAY: "1.5"
+    ports:
+      - "${APP_PORT_EXTERNAL:-8000}:8000"
+
+volumes:
+  lpi_pgdata:
+    name: lpi_pgdata

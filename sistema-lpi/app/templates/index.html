@@ -1,0 +1,525 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>LPI — Sistema de Reservas e Ensaios Modais</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="masthead">
+      <div class="institution">
+        <img class="ufscar" src="{{ url_for('static', filename='img/ufscar.png') }}" alt="UFSCar">
+        <span class="brand-rule" aria-hidden="true"></span>
+        <img class="demec" src="{{ url_for('static', filename='img/demec.png') }}" alt="Engenharia Mecânica da UFSCar">
+      </div>
+      <div class="unit"><strong>Universidade Federal de São Carlos</strong><span>Departamento de Engenharia Mecânica</span></div>
+    </div>
+    <div class="title-band">
+    <div class="topbar-inner">
+      <div class="brand">
+        <p>Laboratório de Pesquisas e Instrumentação - Nullen</p>
+        <h1>Reservas e ensaios do LPI</h1>
+      </div>
+    </div>
+    </div>
+  </header>
+
+  <nav class="tabs-bar" aria-label="Seções do sistema">
+    <div class="tabs-inner">
+      <button class="tab-btn active" data-tab="painel">Painel</button>
+      <button class="tab-btn" data-tab="reservas">Reservas</button>
+      <button class="tab-btn" data-tab="ensaios">Ensaios &amp; Resultados</button>
+      <button class="tab-btn" data-tab="equipamentos">Equipamentos</button>
+      <button class="tab-btn" data-tab="usuarios">Usuários</button>
+      <button class="tab-btn" data-tab="historico">Histórico &amp; Consultas</button>
+    </div>
+  </nav>
+
+  <main class="container">
+    <!-- Toast / Alerta global -->
+    <div id="alertContainer" class="alert-container" aria-live="polite"></div>
+
+    <!-- ===================================================================== -->
+    <!-- ABA 1: PAINEL -->
+    <!-- ===================================================================== -->
+    <section id="tab-painel" class="tab-panel active">
+      <h2 class="panel-title">Visão geral do laboratório</h2>
+      <div class="kpi-grid" id="kpiGrid">
+        <div class="kpi-card">
+          <span class="kpi-label">Equipamentos Disponíveis</span>
+          <strong class="kpi-value" id="kpiEquipDisp">—</strong>
+          <small class="kpi-sub" id="kpiEquipSub">carregando...</small>
+        </div>
+        <div class="kpi-card">
+          <span class="kpi-label">Reservas Ativas</span>
+          <strong class="kpi-value" id="kpiReservasAtivas">—</strong>
+          <small class="kpi-sub">agendamentos vigentes</small>
+        </div>
+        <div class="kpi-card">
+          <span class="kpi-label">Ensaios Registrados</span>
+          <strong class="kpi-value" id="kpiEnsaios">—</strong>
+          <small class="kpi-sub">análises modais documentadas</small>
+        </div>
+        <div class="kpi-card">
+          <span class="kpi-label">Resultados Modais</span>
+          <strong class="kpi-value" id="kpiResultados">—</strong>
+          <small class="kpi-sub" id="kpiUsuariosSub">grandezas e arquivos vinculados</small>
+        </div>
+      </div>
+
+      <div class="two-col">
+        <article class="card">
+          <div class="card-header">
+            <h2>Próximas Reservas Ativas</h2>
+            <button class="btn btn-sm btn-primary" onclick="switchTab('reservas')">+ Nova Reserva</button>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>#</th>
+                  <th>Período</th>
+                  <th>Responsável</th>
+                  <th>Equipamentos</th>
+                </tr>
+              </thead>
+              <tbody id="painelReservasBody">
+                <tr><td colspan="4" class="muted center">Carregando...</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </article>
+
+        <article class="card">
+          <div class="card-header">
+            <h2>Últimos Ensaios Registrados</h2>
+            <button class="btn btn-sm btn-primary" onclick="switchTab('ensaios')">+ Registrar Ensaio</button>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Data</th>
+                  <th>Corpo de Prova</th>
+                  <th>Responsável</th>
+                  <th>Resultados</th>
+                </tr>
+              </thead>
+              <tbody id="painelEnsaiosBody">
+                <tr><td colspan="4" class="muted center">Carregando...</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- ABA 2: RESERVAS -->
+    <!-- ===================================================================== -->
+    <section id="tab-reservas" class="tab-panel">
+      <article class="card">
+        <div class="card-header">
+          <h2>Nova Reserva de Equipamentos</h2>
+          <span class="hint">Verifique a disponibilidade para o intervalo desejado antes de confirmar</span>
+        </div>
+        <form id="formReserva" class="form-grid">
+          <div class="field">
+            <label for="resUsuario">Usuário Responsável *</label>
+            <select id="resUsuario" required></select>
+          </div>
+          <div class="field">
+            <label for="resInicio">Data e Hora de Início *</label>
+            <input type="datetime-local" id="resInicio" required />
+          </div>
+          <div class="field">
+            <label for="resFim">Data e Hora de Término *</label>
+            <input type="datetime-local" id="resFim" required />
+          </div>
+          <div class="field field-full">
+            <label for="resFinalidade">Finalidade do Uso / Ensaio *</label>
+            <input type="text" id="resFinalidade" maxlength="250" required
+                   placeholder="Ex.: Levantamento de FRFs em viga de alumínio para projeto de IC" />
+          </div>
+
+          <div class="field field-full">
+            <div class="inline-between">
+              <label>Equipamentos Solicitados *</label>
+              <button type="button" class="btn btn-sm btn-secondary" id="btnChecarDisp">
+                Verificar Disponibilidade no Período
+              </button>
+            </div>
+            <div id="equipCheckboxGrid" class="equip-picker">
+              <p class="muted">Carregando equipamentos...</p>
+            </div>
+          </div>
+
+          <div class="form-actions field-full">
+            <button type="submit" class="btn btn-primary">Confirmar Reserva</button>
+            <button type="reset" class="btn btn-ghost" id="btnResetReserva">Limpar</button>
+          </div>
+        </form>
+      </article>
+
+      <article class="card">
+        <div class="card-header">
+          <h2>Reservas Cadastradas</h2>
+          <div class="filters-inline">
+            <select id="filtroReservaSituacao" aria-label="Filtrar por situação">
+              <option value="">Todas as situações</option>
+              <option value="ativa">Ativas</option>
+              <option value="concluida">Concluídas</option>
+              <option value="cancelada">Canceladas</option>
+            </select>
+            <select id="filtroReservaUsuario" aria-label="Filtrar por usuário">
+              <option value="">Todos os usuários</option>
+            </select>
+            <button class="btn btn-sm btn-secondary" id="btnFiltrarReservas">Filtrar</button>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>ID</th>
+                <th>Usuário</th>
+                <th>Início / Término</th>
+                <th>Equipamentos</th>
+                <th>Finalidade</th>
+                <th>Situação</th>
+                <th>Ações</th>
+              </tr>
+            </thead>
+            <tbody id="reservasBody">
+              <tr><td colspan="7" class="muted center">Carregando...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </article>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- ABA 3: ENSAIOS & RESULTADOS -->
+    <!-- ===================================================================== -->
+    <section id="tab-ensaios" class="tab-panel">
+      <div class="two-col">
+        <article class="card">
+          <div class="card-header">
+            <h2>Registrar Novo Ensaio</h2>
+          </div>
+          <form id="formEnsaio" class="form-grid">
+            <div class="field field-full">
+              <label for="ensReserva">Reserva Associada *</label>
+              <select id="ensReserva" required></select>
+              <small class="field-help">Apenas reservas ativas ou concluídas podem receber ensaios.</small>
+            </div>
+            <div class="field">
+              <label for="ensData">Data e Hora do Ensaio *</label>
+              <input type="datetime-local" id="ensData" required />
+            </div>
+            <div class="field">
+              <label for="ensCorpoProva">Corpo de Prova / Estrutura Ensaiada *</label>
+              <input type="text" id="ensCorpoProva" maxlength="200" required
+                     placeholder="Ex.: Viga engastada-livre de aço 1020 (450x30x6 mm)" />
+            </div>
+            <div class="field field-full">
+              <label for="ensDescricao">Descrição do Procedimento *</label>
+              <textarea id="ensDescricao" rows="2" required
+                        placeholder="Ex.: Excitação por martelo de impacto em 6 pontos com acelerômetro fixo na ponta."></textarea>
+            </div>
+            <div class="field field-full">
+              <label for="ensCondicoes">Condições do Ensaio *</label>
+              <textarea id="ensCondicoes" rows="2" required
+                        placeholder="Ex.: Temp. 22°C, fixação rígida, taxa 2048 Hz, 5 médias, janela exponencial."></textarea>
+            </div>
+            <div class="form-actions field-full">
+              <button type="submit" class="btn btn-primary">Salvar Ensaio</button>
+            </div>
+          </form>
+        </article>
+
+        <article class="card">
+          <div class="card-header">
+            <h2>Adicionar Resultado Modal a um Ensaio</h2>
+          </div>
+          <form id="formResultado" class="form-grid">
+            <div class="field field-full">
+              <label for="resEnsaioId">Ensaio Associado *</label>
+              <select id="resEnsaioId" required></select>
+            </div>
+            <div class="field">
+              <label for="resModo">Modo de Vibração</label>
+              <input type="text" id="resModo" maxlength="60" placeholder="Ex.: 1º Modo Flexional" />
+            </div>
+            <div class="field">
+              <label for="resFreq">Frequência Natural (Hz)</label>
+              <input type="number" step="0.0001" min="0.0001" id="resFreq" placeholder="Ex.: 42.35" />
+            </div>
+            <div class="field">
+              <label for="resAmort">Fator de Amortecimento (%)</label>
+              <input type="number" step="0.0001" min="0" max="100" id="resAmort" placeholder="Ex.: 0.65" />
+            </div>
+            <div class="field">
+              <label for="resOutras">Outras Grandezas</label>
+              <input type="text" id="resOutras" placeholder="Ex.: Coerência = 0,992; Pico FRF = 38 m/s²/N" />
+            </div>
+            <div class="field field-full">
+              <label for="resCaminho">Caminho do Arquivo de Dados Brutos *</label>
+              <input type="text" id="resCaminho" maxlength="500" required
+                     placeholder="Ex.: /dados_lpi/2026/12/ensaio_06_viga_aco.csv" />
+            </div>
+            <div class="field field-full">
+              <label for="resObs">Observações</label>
+              <textarea id="resObs" rows="2" placeholder="Notas sobre qualidade da medição, ruído ou comparação numérica."></textarea>
+            </div>
+            <div class="form-actions field-full">
+              <button type="submit" class="btn btn-primary">Registrar Resultado</button>
+            </div>
+          </form>
+        </article>
+      </div>
+
+      <article class="card">
+        <div class="card-header">
+          <h2>Ensaios Realizados e Seus Resultados</h2>
+        </div>
+        <div id="ensaiosLista" class="ensaios-list">
+          <p class="muted">Carregando ensaios...</p>
+        </div>
+      </article>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- ABA 4: EQUIPAMENTOS -->
+    <!-- ===================================================================== -->
+    <section id="tab-equipamentos" class="tab-panel">
+      <article class="card">
+        <div class="card-header">
+          <h2>Cadastrar Equipamento do Laboratório</h2>
+        </div>
+        <form id="formEquipamento" class="form-grid">
+          <div class="field">
+            <label for="eqIdent">Identificação (Patrimônio/Código) *</label>
+            <input type="text" id="eqIdent" maxlength="50" required placeholder="Ex.: LPI-ACEL-05" />
+          </div>
+          <div class="field">
+            <label for="eqTipo">Tipo *</label>
+            <select id="eqTipo" required>
+              <option value="modulo_aquisicao">Módulo de Aquisição</option>
+              <option value="acelerometro">Acelerômetro</option>
+              <option value="martelo_impacto">Martelo de Impacto</option>
+              <option value="cabo">Cabo</option>
+              <option value="notebook">Notebook</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="eqModelo">Modelo *</label>
+            <input type="text" id="eqModelo" maxlength="100" required placeholder="Ex.: PCB Piezotronics 352C33" />
+          </div>
+          <div class="field">
+            <label for="eqSerie">Número de Série *</label>
+            <input type="text" id="eqSerie" maxlength="80" required placeholder="Ex.: PCB-352C33-9920" />
+          </div>
+          <div class="field">
+            <label for="eqSituacao">Situação Inicial *</label>
+            <select id="eqSituacao" required>
+              <option value="disponivel">Disponível</option>
+              <option value="em_manutencao">Em Manutenção</option>
+              <option value="inativo">Inativo</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="eqObs">Observações</label>
+            <input type="text" id="eqObs" placeholder="Sensibilidade, calibração ou notas técnicas" />
+          </div>
+          <div class="form-actions field-full">
+            <button type="submit" class="btn btn-primary">Cadastrar Equipamento</button>
+          </div>
+        </form>
+      </article>
+
+      <article class="card">
+        <div class="card-header">
+          <h2>Inventário de Equipamentos</h2>
+          <div class="filters-inline">
+            <select id="filtroEqTipo" aria-label="Filtrar tipo">
+              <option value="">Todos os tipos</option>
+              <option value="modulo_aquisicao">Módulo de Aquisição</option>
+              <option value="acelerometro">Acelerômetro</option>
+              <option value="martelo_impacto">Martelo de Impacto</option>
+              <option value="cabo">Cabo</option>
+              <option value="notebook">Notebook</option>
+            </select>
+            <select id="filtroEqSituacao" aria-label="Filtrar situação">
+              <option value="">Todas as situações</option>
+              <option value="disponivel">Disponível</option>
+              <option value="em_manutencao">Em Manutenção</option>
+              <option value="inativo">Inativo</option>
+            </select>
+            <button class="btn btn-sm btn-secondary" id="btnFiltrarEq">Filtrar</button>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Identificação</th>
+                <th>Tipo</th>
+                <th>Modelo</th>
+                <th>Nº Série</th>
+                <th>Usos</th>
+                <th>Situação</th>
+                <th>Alterar Situação</th>
+              </tr>
+            </thead>
+            <tbody id="equipamentosBody">
+              <tr><td colspan="7" class="muted center">Carregando...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </article>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- ABA 5: USUÁRIOS -->
+    <!-- ===================================================================== -->
+    <section id="tab-usuarios" class="tab-panel">
+      <article class="card">
+        <div class="card-header">
+          <h2>Cadastrar Usuário do LPI</h2>
+        </div>
+        <form id="formUsuario" class="form-grid">
+          <div class="field">
+            <label for="usrNome">Nome Completo *</label>
+            <input type="text" id="usrNome" maxlength="120" required placeholder="Ex.: João Pedro Ferreira" />
+          </div>
+          <div class="field">
+            <label for="usrEmail">E-mail Institucional *</label>
+            <input type="email" id="usrEmail" maxlength="150" required placeholder="Ex.: joao.ferreira@estudante.nullen.br" />
+          </div>
+          <div class="field">
+            <label for="usrVinculo">Vínculo *</label>
+            <select id="usrVinculo" required>
+              <option value="graduacao">Graduação</option>
+              <option value="pos_graduacao">Pós-Graduação</option>
+              <option value="docente">Docente</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="usrOrientador" id="usrOrientadorLabel">Orientador / Projeto *</label>
+            <input type="text" id="usrOrientador" maxlength="200"
+                   placeholder="Obrigatório para alunos (Ex.: Prof. Carlos Mendes / IC)" />
+          </div>
+          <div class="form-actions field-full">
+            <button type="submit" class="btn btn-primary">Cadastrar Usuário</button>
+          </div>
+        </form>
+      </article>
+
+      <article class="card">
+        <div class="card-header">
+          <h2>Usuários Cadastrados</h2>
+          <div class="filters-inline">
+            <select id="filtroUsuarioVinculo" aria-label="Filtrar por vínculo">
+              <option value="">Todos os vínculos</option>
+              <option value="graduacao">Graduação</option>
+              <option value="pos_graduacao">Pós-Graduação</option>
+              <option value="docente">Docente</option>
+            </select>
+            <button class="btn btn-sm btn-secondary" id="btnFiltrarUsuarios">Filtrar</button>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>ID</th>
+                <th>Nome</th>
+                <th>E-mail</th>
+                <th>Vínculo</th>
+                <th>Orientador / Projeto</th>
+                <th>Situação</th>
+                <th>Ações</th>
+              </tr>
+            </thead>
+            <tbody id="usuariosBody">
+              <tr><td colspan="7" class="muted center">Carregando...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </article>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- ABA 6: HISTÓRICO & CONSULTAS -->
+    <!-- ===================================================================== -->
+    <section id="tab-historico" class="tab-panel">
+      <article class="card">
+        <div class="card-header">
+          <h2>Ensaios e Resultados</h2>
+        </div>
+        <form id="formHistorico" class="form-grid">
+          <div class="field">
+            <label for="histUsuario">Responsável</label>
+            <select id="histUsuario">
+              <option value="">Todos</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="histEquipamento">Equipamento Utilizado</label>
+            <select id="histEquipamento">
+              <option value="">Todos</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="histTermo">Palavra-chave</label>
+            <input type="text" id="histTermo" placeholder="Ex.: alumínio, carbono, pórtico..." />
+          </div>
+          <div class="field">
+            <label for="histInicio">Período a partir de</label>
+            <input type="datetime-local" id="histInicio" />
+          </div>
+          <div class="field">
+            <label for="histFim">Período até</label>
+            <input type="datetime-local" id="histFim" />
+          </div>
+          <div class="form-actions field-full">
+            <button type="submit" class="btn btn-primary">Consultar Histórico</button>
+            <button type="button" class="btn btn-ghost" id="btnLimparHist">Limpar Filtros</button>
+          </div>
+        </form>
+      </article>
+
+      <article class="card">
+        <div class="card-header">
+          <h2>Resultados da Consulta</h2>
+          <span class="hint" id="histCount">0 registros</span>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Reserva</th>
+                <th>Responsável</th>
+                <th>Equipamentos</th>
+                <th>Corpo de Prova</th>
+                <th>Modo / Grandezas</th>
+                <th>Dados Brutos</th>
+              </tr>
+            </thead>
+            <tbody id="historicoBody">
+              <tr><td colspan="6" class="muted center">Carregando histórico...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </article>
+    </section>
+  </main>
+
+
+
+  <script src="{{ url_for('static', filename='js/app.js') }}"></script>
+</body>
+</html>
